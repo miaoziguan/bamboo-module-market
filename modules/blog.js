@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"blog","name":"博客写立得","version":"0.7.36","fab":{"icon":"bookOpen","label":"博客"},"location":"left"} */
+/* __bamboo_module_ {"id":"blog","name":"博客写立得","version":"0.7.37","fab":{"icon":"bookOpen","label":"博客"},"location":"left"} */
 /**
  * 竹林模块 · 博客写立得 v0.7
  *
@@ -274,7 +274,7 @@ var __bamboo_module_blog = (function () {
       // 亮色单独提深一档：亮色下 --bm-faint(#a8a8a8) 落在 92% 浅底上只有约 2.2:1，达不到可读阈值；
       // 暗色下它反而合适（约 5.5:1），故只在亮色覆写。提示与 placeholder 同批处理。
       ':root:not(.theme-dark):not(.dark) .bm-hint,:root:not(.theme-dark):not(.dark) .bm-input::placeholder{color:hsl(var(--accent-hue),12%,calc(44% + var(--accent-lightness-offset,0%)));}',
-      '.bm-input{width:100%;box-sizing:border-box;height:34px;margin-top:6px;padding:0 10px;border-radius:9px;font:inherit;font-size:13px;border:1px solid hsla(var(--accent-hue),24%,calc(46% + var(--accent-lightness-offset,0%)),.30);background:var(--bm-surface);color:var(--bm-ink);transition:border-color .12s,box-shadow .12s;}',
+      '.bm-input{width:100%;box-sizing:border-box;height:34px;margin-top:6px;padding:0 10px;border-radius:9px;text-align:center;font:inherit;font-size:13px;border:1px solid hsla(var(--accent-hue),24%,calc(46% + var(--accent-lightness-offset,0%)),.30);background:var(--bm-surface);color:var(--bm-ink);transition:border-color .12s,box-shadow .12s;}',
       '.bm-input::placeholder{color:var(--bm-faint);}',
       '.bm-input:focus{outline:none;border-color:' + BAMBOO + ';box-shadow:0 0 0 3px hsla(var(--accent-hue),50%,calc(70% + var(--accent-lightness-offset,0%)),.16);}',
       // 按钮区：与最后一个字段之间加分隔线 + 更大留白，读作「表单收尾动作」而非第四个字段
@@ -748,8 +748,8 @@ var __bamboo_module_blog = (function () {
         '<div class="bm-group-title">博主资料</div>' +
         formField('nickname', '昵称', '显示在机身品牌位', state.profile.nickname, '博客作者名') +
         formField('avatar', '头像', '留空则显示昵称首字', state.profile.avatar, '图片路径或链接，如 avatar.png') +
-        formField('shareCardFooter', '分享卡页脚', '选中文字导出图片时显示在底部，留空则不显示', state.shareCardFooter, '竹林修仙传 · 读书札记') +
-        formField('shareCardDate', '分享卡日期格式', '顶部显示日期；留空则不显示。可用 YYYY MM DD HH mm ss M D 自由组合', state.shareCardDateFormat, 'YYYY年M月D日 HH:mm') +
+        formField('shareCardFooter', '分享卡页脚', '显示在卡片底部', state.shareCardFooter, '竹林修仙传 · 读书札记') +
+        formField('shareCardDate', '分享卡日期格式', '支持 YYYY MM DD HH mm ss M D', state.shareCardDateFormat, 'YYYY年M月D日 HH:mm') +
         '<label class="bm-fx-row">' +
           '<span class="bm-fx-label">显示日期</span>' +
           '<input type="checkbox" class="bm-fx-input" data-field="shareCardDateEnabled"' + (state.shareCardDateEnabled ? ' checked' : '') + '>' +
