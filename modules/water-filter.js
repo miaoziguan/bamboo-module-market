@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"water-filter","name":"海水过滤器","version":"0.1.0","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
+/* __bamboo_module_ {"id":"water-filter","name":"海水过滤器","version":"0.1.1","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
 /**
  * 海水过滤器 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
  * 继承茶/酒/咖啡同族模板：背景令牌、竖排题字投影、器物白瓷/青玉光照、设置面板与交互口径。
@@ -1933,6 +1933,10 @@
       else if (sm === 'off') state.prefs.spinMode = 'off';
       else if (typeof pick('spin', null) === 'boolean') state.prefs.spinMode = pick('spin', false) ? 'orbit' : 'off';
       else state.prefs.spinMode = reduceMotion ? 'off' : 'orbit';
+      /* 恢复存档后必须把档位同步给渲染器：mount 建渲染器时用的是默认值（orbit），
+         而 loadData 是异步的，这里若不回写，界面会显示「原地 / 关」但实际一直在环绕
+         —— 这就是「原地模式看起来像环绕」的根因（三模块恢复路径都有这句，本模块漏了）。 */
+      if (renderer && renderer.setSpinMode) renderer.setSpinMode(state.prefs.spinMode);
       state.prefs.showMl = pick('showMl', true) !== false;
       state.prefs.enhance = pick('enhance', true) !== false;
 
