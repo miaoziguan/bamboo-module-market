@@ -1,9 +1,10 @@
-/* __bamboo_module_ {"id":"coffee","name":"咖啡时刻","version":"0.1.2","fab":{"icon":"flame","label":"喝咖啡"},"location":"left"} */
+/* __bamboo_module_ {"id":"coffee","name":"咖啡时刻","version":"0.1.3","fab":{"icon":"flame","label":"喝咖啡"},"location":"left"} */
 /**
  * 咖啡时刻 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
  * 继承「不如吃茶去」与「将进酒杯莫停」的体系：器物实时三维渲染、正交相机、
- * 相机锁定光源、程序化纹理、三态自转、GPU 拾取、柜子/分类抽选与瓷器音效合成。
+ * 相机锁定光源、程序化纹理、三态自转、GPU 拾取、柜子/分类抽选
+ * （音效引擎仅 tea/wine/water 具备，本模块无音频交互）。
  * 当前阶段只完成骨架与内容表；器物为主视觉确定的「单节竹节长杯」，杯中呈咖啡液。
  *
  * 核心问题：解决「喝什么咖啡」——按范围与分类随机抽一杯，附风味语与萃取参数，
@@ -1110,6 +1111,14 @@
       orbitBy: function (dxPx, dyPx) {
         cam.tAzim -= dxPx * 0.0060;
         cam.tPolar = Math.max(POLAR_MIN, Math.min(POLAR_MAX, cam.tPolar - dyPx * 0.0060));
+        /* 静止档没有 rAF 循环去追 tAzim / tPolar：不同步当前值并显式渲染一帧，
+           拖拽就完全没反应（此前的真实缺陷 —— 关掉自转后拖不动画面）。
+           与 setLift / setZoom 等其它「off 档改动即时 render」保持同一约定。 */
+        if (state.spinMode === 'off') {
+          cam.azim = cam.tAzim;
+          cam.polar = cam.tPolar;
+          render();
+        }
       },
       zoomBy: function (factor) {
         cam.tZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.tZoom * factor));
@@ -1296,7 +1305,6 @@
     { id: 'c83', n: '荔枝美式', t: '美式', pr: '未标注', vr: '拼配', rt: '中烘', o: '通用', s: '荔枝的香，浮在咖啡上面。', c: '#3d2113', lf: '#dfb897', w: 20, d: '30s', l: '荔枝·花香', src: 'custom' },
     { id: 'c84', n: '生椰拿铁', t: '拿铁', pr: '未标注', vr: '拼配', rt: '中烘', o: '通用', s: '厚椰乳与浓缩，椰香把苦味裹住。', c: '#b08a64', lf: '#e8d5b8', w: 55, d: '30s', l: '椰香·奶香', src: 'custom' }
   ];
-  var PATTERNS = ['none', 'crackle'];
   var PATTERN_NAMES = { none: '素瓷', crackle: '冰裂' };
   var MAT_NAMES = { porcelain: '白瓷', jade: '青玉' };
   var SPIN_NAMES = { off: '自转已关', yaw: '原地自转', orbit: '环绕自转' };
@@ -1396,7 +1404,7 @@
       cabOnly: false,
       /* 自转三态：off / yaw（原地，绕竖轴，几乎看不见）/ orbit（环绕，相机巡视，真正多角度）。
          默认 orbit：因为只有它让回转体「转起来」看得见；reduced-motion 下关。 */
-      spinMode: reduceMotion ? 'off' : 'orbit', spinUserSet: false,
+      spinMode: reduceMotion ? 'off' : 'orbit',
       /* 釉色：'porcelain' 白瓷（默认）/ 'jade' 青玉（参考稿的碧玉盖碗） */
       mat: 'porcelain',
       /* P0 质感档：默认开。关掉 = 原稿对照档（热气脉冲/液面增强全退，逐像素回基线） */
@@ -1819,10 +1827,8 @@
       /* 自转三态迁移：新字段 spinMode 优先；旧字段 spin(boolean) 映射为 关→off / 开→orbit（开=用户想看动，环绕才看得见） */
       if (raw && typeof raw.spinMode === 'string') {
         state.spinMode = (raw.spinMode === 'yaw' || raw.spinMode === 'orbit') ? raw.spinMode : 'off';
-        state.spinUserSet = true;
       } else if (raw && typeof raw.spin === 'boolean') {
         state.spinMode = raw.spin ? 'orbit' : 'off';
-        state.spinUserSet = true;
       }
       /* 音效默认开：老配置里没有这个字段，不能因为 undefined 就判成关 */
       /* 质感档默认开；老配置没有该字段时保持增强（不会莫名退回旧画面） */
@@ -2006,7 +2012,7 @@
       var on = i < 0;
       if (cabMode === 'cab' && !on) { renderCabPanel(); }
       else {
-        btn.classList.toggle('on', on);
+        markOn(btn, on);
         btn.textContent = on ? '✓' : '＋';
         btn.setAttribute('aria-label', on ? '移出咖啡柜' : '存入咖啡柜');
         if (el.cabTitle) {
@@ -2125,7 +2131,7 @@
       if (!el.patChips) return;
       var list = el.patChips.querySelectorAll('.coffee-chip');
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-p') === state.pattern);
+        markOn(list[i], list[i].getAttribute('data-p') === state.pattern);
       }
     }
     function renderScopeChips() {
@@ -2133,28 +2139,33 @@
       var list = el.scopeChips.querySelectorAll('.coffee-chip');
       var want = state.cabOnly ? 'cab' : 'all';
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-scope') === want);
+        markOn(list[i], list[i].getAttribute('data-scope') === want);
       }
     }
     function renderMatChips() {
       if (!el.matChips) return;
       var list = el.matChips.querySelectorAll('.coffee-chip');
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-m') === state.mat);
+        markOn(list[i], list[i].getAttribute('data-m') === state.mat);
       }
     }
     function renderNightChips() {
       if (!el.nightChips) return;
       var list = el.nightChips.querySelectorAll('.coffee-chip');
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-n') === state.night);
+        markOn(list[i], list[i].getAttribute('data-n') === state.night);
       }
+    }
+    /* 与喝水模块一致：chips 选中态同步 aria-pressed，屏读用户能听到。 */
+    function markOn(nd, on) {
+      nd.classList.toggle('on', on);
+      nd.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     function renderSpinChips() {
       if (!el.spinChips) return;
       var list = el.spinChips.querySelectorAll('.coffee-chip');
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-s') === state.spinMode);
+        markOn(list[i], list[i].getAttribute('data-s') === state.spinMode);
       }
     }
     /* 渲染开关：面板打开时、或模块滚出视野时停掉渲染循环。
@@ -2187,7 +2198,6 @@
     /* 自转三态切换：关 / 原地 / 环绕。改运行态并即时写盘（与纹样/釉色同口径） */
     function setSpinMode(mode, announce) {
       state.spinMode = (mode === 'yaw' || mode === 'orbit') ? mode : 'off';
-      state.spinUserSet = true;
       renderSpinChips();
       syncSpin();
       if (announce) flashTip(SPIN_NAMES[state.spinMode]);
@@ -2365,6 +2375,7 @@
       }
       if (el.facetSrc) el.facetSrc.textContent = f.src;
     }
+    var _settingsOpener = null;
     function openSettings() {
       _snapCfg = {
         types: state.types.slice(), procs: state.procs.slice(), vars: state.vars.slice(), roasts: state.roasts.slice(),
@@ -2382,53 +2393,20 @@
       if (el.enhanceInput) el.enhanceInput.checked = !!state.enhance;
       if (el.steamInput) el.steamInput.checked = !!state.steam;
       wrap.classList.add('is-set');
+      _settingsOpener = document.activeElement;
+      /* 三模块设置面板无独立关闭按钮：聚焦面板内首个控件，键盘用户可直接开始操作。 */
+      var _first = el.dialog && el.dialog.querySelector('button,input,select');
+      if (_first) _first.focus();
       syncSpinState();
     }
-    function closeSettings() { wrap.classList.remove('is-set'); syncSpinState(); }
+    function closeSettings() { wrap.classList.remove('is-set'); syncSpinState();
+      if (_settingsOpener && _settingsOpener.focus) _settingsOpener.focus();
+    }
     var _saveT = null;
     function scheduleSave() {
       if (_saveT) clearTimeout(_saveT);
       /* 改动即自动写盘：用户无需点「保存」即可实时看到并被保留 */
       _saveT = setTimeout(function () { _saveT = null; saveConfig(); }, 400);
-    }
-    function cancelSettings() {
-      if (_snapCfg) {
-        state.types = _snapCfg.types.slice();
-        state.procs = (_snapCfg.procs || []).slice();
-        state.vars = (_snapCfg.vars || []).slice();
-        state.roasts = (_snapCfg.roasts || []).slice();
-        renderChips();
-        state.night = _snapCfg.night || 'body';
-        if (_snapCfg.nightFx) state.nightFx = { body: _snapCfg.nightFx.body, crackle: _snapCfg.nightFx.crackle };
-        state.cabOnly = !!_snapCfg.cabOnly;
-        renderNightChips();
-        renderScopeChips();
-        syncRange();
-        state.steam = _snapCfg.steam;
-        state.spinMode = _snapCfg.spinMode;
-        wrap.classList.toggle('coffee-no-steam', !state.steam);
-        syncSpin();
-        setPattern(_snapCfg.pattern, false);
-        setMaterial(_snapCfg.mat || 'porcelain', false);
-        setEnhance(_snapCfg.enhance !== false);
-        _snapCfg = null;
-        if (_saveT) clearTimeout(_saveT);
-        saveConfig();
-      }
-      closeSettings();
-    }
-    function typesChanged(snap) {
-      if (!snap) return true;
-      var groups = [
-        [snap.types || [], state.types], [snap.procs || [], state.procs],
-        [snap.vars || [], state.vars], [snap.roasts || [], state.roasts]
-      ];
-      for (var g = 0; g < groups.length; g++) {
-        var a = groups[g][0], b = groups[g][1];
-        if (a.length !== b.length) return true;
-        for (var i = 0; i < b.length; i++) if (a.indexOf(b[i]) < 0) return true;
-      }
-      return false;
     }
     if (el.gear) el.gear.addEventListener('click', openSettings);
     /* 维度 seg：切换当前显示的那一组 chips */
@@ -2448,7 +2426,7 @@
         var v = chip.getAttribute('data-fv'), pool = state[facetOf(facetTab).field];
         var i = pool.indexOf(v);
         if (i >= 0) pool.splice(i, 1); else pool.push(v);
-        chip.classList.toggle('on', i < 0);
+        markOn(chip, i < 0);
         renderChips();
         scheduleSave();
       });
@@ -2613,7 +2591,6 @@
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
-      window.removeEventListener('blur', onPointerUp);
       document.removeEventListener('visibilitychange', onVisibility);
       if (_darkObs) { _darkObs.disconnect(); _darkObs = null; }
       if (_visObs) { _visObs.disconnect(); _visObs = null; }
@@ -2837,7 +2814,7 @@
       'transition:opacity var(--duration-fast) var(--ease-cn);}' +
     '.coffee-save:hover{opacity:1;text-decoration:underline;text-underline-offset:3px;}' +
     '.coffee-name{font-size:var(--type-xl);font-weight:500;letter-spacing:.12em;line-height:1.3;' +
-      'font-family:"Songti SC","Noto Serif CJK SC",Georgia,serif;}' +
+      '}' +
     '.coffee-meta{margin-top:var(--space-5);font-size:var(--type-xs);opacity:.62;letter-spacing:.08em;}' +
     '.coffee-note{margin-top:var(--space-12);font-size:var(--type-sm);opacity:.8;line-height:1.7;letter-spacing:.04em;}' +
     '.coffee-brew{margin-top:var(--space-10);font-size:var(--type-xs);opacity:.5;letter-spacing:.08em;' +

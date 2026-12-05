@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.11.7","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
+/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.11.8","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
 /**
  * 不如吃茶去 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -1203,6 +1203,14 @@
       orbitBy: function (dxPx, dyPx) {
         cam.tAzim -= dxPx * 0.0060;
         cam.tPolar = Math.max(POLAR_MIN, Math.min(POLAR_MAX, cam.tPolar - dyPx * 0.0060));
+        /* 静止档没有 rAF 循环去追 tAzim / tPolar：不同步当前值并显式渲染一帧，
+           拖拽就完全没反应（此前的真实缺陷 —— 关掉自转后拖不动画面）。
+           与 setLift / setZoom 等其它「off 档改动即时 render」保持同一约定。 */
+        if (state.spinMode === 'off') {
+          cam.azim = cam.tAzim;
+          cam.polar = cam.tPolar;
+          render();
+        }
       },
       zoomBy: function (factor) {
         cam.tZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.tZoom * factor));
@@ -1358,7 +1366,6 @@
   ];
   /* 「调味」依 GH/T 1247-2019《调味茶》：茶叶为底，加入其他食品原料的产品 */
   var TYPES = ['绿茶', '白茶', '黄茶', '青茶', '红茶', '黑茶', '花茶', '调味'];
-  var PATTERNS = ['none', 'crackle'];
   var PATTERN_NAMES = { none: '素瓷', crackle: '冰裂' };
   var MAT_NAMES = { porcelain: '白瓷', jade: '青玉' };
   var SPIN_NAMES = { off: '自转已关', yaw: '原地自转', orbit: '环绕自转' };
@@ -1723,7 +1730,7 @@
       open: false, lift: 0, tea: null, types: [], cabOnly: false, steam: true, pattern: 'crackle', night: 'body', nightFx: { body: 0.5, crackle: 0.5 }, cabinet: [],
       /* 自转三态：off / yaw（原地，绕竖轴，几乎看不见）/ orbit（环绕，相机巡视，真正多角度）。
          默认 orbit：因为只有它让回转体「转起来」看得见；reduced-motion 下关。 */
-      spinMode: reduceMotion ? 'off' : 'orbit', spinUserSet: false, sound: true,
+      spinMode: reduceMotion ? 'off' : 'orbit', sound: true,
       /* 釉色：'porcelain' 白瓷（默认）/ 'jade' 青玉（参考稿的碧玉盖碗） */
       mat: 'porcelain',
       /* P0 质感档：默认开。关掉 = 原稿对照档（柔影/蒸汽脉冲/液面增强全退，逐像素回基线） */
@@ -2154,10 +2161,8 @@
       /* 自转三态迁移：新字段 spinMode 优先；旧字段 spin(boolean) 映射为 关→off / 开→orbit（开=用户想看动，环绕才看得见） */
       if (raw && typeof raw.spinMode === 'string') {
         state.spinMode = (raw.spinMode === 'yaw' || raw.spinMode === 'orbit') ? raw.spinMode : 'off';
-        state.spinUserSet = true;
       } else if (raw && typeof raw.spin === 'boolean') {
         state.spinMode = raw.spin ? 'orbit' : 'off';
-        state.spinUserSet = true;
       }
       /* 音效默认开：老配置里没有这个字段，不能因为 undefined 就判成关 */
       state.sound = !(raw && raw.sound === false);
@@ -2331,7 +2336,7 @@
       var on = i < 0;
       if (cabMode === 'cab' && !on) { renderCabPanel(); }
       else {
-        btn.classList.toggle('on', on);
+        markOn(btn, on);
         btn.textContent = on ? '✓' : '＋';
         btn.setAttribute('aria-label', on ? '移出茶柜' : '存入茶柜');
         if (el.cabTitle) {
@@ -2426,35 +2431,40 @@
       var list = el.scopeChips.querySelectorAll('.tea-chip');
       var want = state.cabOnly ? 'cab' : 'all';
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-scope') === want);
+        markOn(list[i], list[i].getAttribute('data-scope') === want);
       }
     }
     function renderPatChips() {
       if (!el.patChips) return;
       var list = el.patChips.querySelectorAll('.tea-chip');
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-p') === state.pattern);
+        markOn(list[i], list[i].getAttribute('data-p') === state.pattern);
       }
     }
     function renderMatChips() {
       if (!el.matChips) return;
       var list = el.matChips.querySelectorAll('.tea-chip');
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-m') === state.mat);
+        markOn(list[i], list[i].getAttribute('data-m') === state.mat);
       }
     }
     function renderNightChips() {
       if (!el.nightChips) return;
       var list = el.nightChips.querySelectorAll('.tea-chip');
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-n') === state.night);
+        markOn(list[i], list[i].getAttribute('data-n') === state.night);
       }
+    }
+    /* 与喝水模块一致：chips 选中态同步 aria-pressed，屏读用户能听到。 */
+    function markOn(nd, on) {
+      nd.classList.toggle('on', on);
+      nd.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     function renderSpinChips() {
       if (!el.spinChips) return;
       var list = el.spinChips.querySelectorAll('.tea-chip');
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', list[i].getAttribute('data-s') === state.spinMode);
+        markOn(list[i], list[i].getAttribute('data-s') === state.spinMode);
       }
     }
     /* 渲染开关：面板打开时、或模块滚出视野时停掉渲染循环。
@@ -2487,7 +2497,6 @@
     /* 自转三态切换：关 / 原地 / 环绕。改运行态并即时写盘（与纹样/釉色同口径） */
     function setSpinMode(mode, announce) {
       state.spinMode = (mode === 'yaw' || mode === 'orbit') ? mode : 'off';
-      state.spinUserSet = true;
       renderSpinChips();
       syncSpin();
       if (announce) flashTip(SPIN_NAMES[state.spinMode]);
@@ -2646,9 +2655,10 @@
     function renderChips() {
       var list = el.chips ? el.chips.querySelectorAll('.tea-chip') : [];
       for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('on', state.types.indexOf(list[i].getAttribute('data-t')) >= 0);
+        markOn(list[i], state.types.indexOf(list[i].getAttribute('data-t')) >= 0);
       }
     }
+    var _settingsOpener = null;
     function openSettings() {
       _snapCfg = {
         types: state.types.slice(), steam: !!state.steam, spinMode: state.spinMode, sound: !!state.sound,
@@ -2666,9 +2676,15 @@
       if (el.steamInput) el.steamInput.checked = !!state.steam;
       if (el.soundInput) el.soundInput.checked = !!state.sound;
       wrap.classList.add('is-set');
+      _settingsOpener = document.activeElement;
+      /* 三模块设置面板无独立关闭按钮：聚焦面板内首个控件，键盘用户可直接开始操作。 */
+      var _first = el.dialog && el.dialog.querySelector('button,input,select');
+      if (_first) _first.focus();
       syncSpinState();
     }
-    function closeSettings() { wrap.classList.remove('is-set'); syncSpinState(); }
+    function closeSettings() { wrap.classList.remove('is-set'); syncSpinState();
+      if (_settingsOpener && _settingsOpener.focus) _settingsOpener.focus();
+    }
     var _saveT = null;
     function scheduleSave() {
       if (_saveT) clearTimeout(_saveT);
@@ -2714,7 +2730,7 @@
         var t = chip.getAttribute('data-t');
         var i = state.types.indexOf(t);
         if (i >= 0) state.types.splice(i, 1); else state.types.push(t);
-        chip.classList.toggle('on', i < 0);
+        markOn(chip, i < 0);
         scheduleSave();
       });
     }
@@ -3109,7 +3125,7 @@
       'transition:opacity var(--duration-fast) var(--ease-cn);}' +
     '.tea-save:hover{opacity:1;text-decoration:underline;text-underline-offset:3px;}' +
     '.tea-name{font-size:var(--type-xl);font-weight:500;letter-spacing:.12em;line-height:1.3;' +
-      'font-family:"Songti SC","Noto Serif CJK SC",Georgia,serif;}' +
+      '}' +
     '.tea-meta{margin-top:var(--space-5);font-size:var(--type-xs);opacity:.62;letter-spacing:.08em;}' +
     '.tea-note{margin-top:var(--space-12);font-size:var(--type-sm);opacity:.8;line-height:1.7;letter-spacing:.04em;}' +
     '.tea-brew{margin-top:var(--space-10);font-size:var(--type-xs);opacity:.5;letter-spacing:.08em;' +

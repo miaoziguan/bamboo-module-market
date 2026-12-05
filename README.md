@@ -89,6 +89,17 @@ bamboo-module-market/
 亮/暗两套增强与暗色轮廓光/辉光齐全、预览回调不得调用 `render()`（重建会让相机抖一下）。
 CI 与 `check:versions` 一起跑。改动 blog 的光影时若触发它，先确认是不是把增强值写回基线了。
 
+## 四模块浏览器回归（本地门禁）
+
+`npm run check:modules`（`scripts/check-modules.mjs`）用 Playwright 驱动四模块，固化了
+容易交叉回归的场景：同屏渲染与 GL 无错、键盘作用域、面板暂停/实时、缩放 20 次往返构图复原、
+WebGL 失败降级、旧存档词表迁移、`theme-dark` 生效。`--quick`（`npm run check:modules:quick`）
+跳过耗时最长的缩放往返。
+
+脚本零 npm 依赖：复用本机 `~/.npm/_npx/*/node_modules/playwright`；也可用
+`PLAYWRIGHT_PATH` 指定 playwright 所在目录。因为 CI 环境没有该缓存，**它不进 CI**，
+发布前在本地手动跑一次。
+
 ### 发布流程（推荐）
 
 ```sh
@@ -96,5 +107,6 @@ npm run bump -- blog --patch     # 同步 bump manifest + 文件头（自动 pat
 # 手动补充 manifest 里该模块 description 的变更说明
 npm run check:versions           # 复核一致性
 npm run check:fx                 # 复核质感增强的关档回退
+npm run check:modules            # 四模块浏览器回归（本地）
 git add -A && git commit -m "module: blog vX.Y.Z —— …" && git push origin main
 ```
