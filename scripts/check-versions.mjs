@@ -3,6 +3,10 @@
  * 校验 manifest.json 中每个模块的 version 与 modules/<id>.js 头部
  * `__bamboo_module_ {…}` 里的 version 完全一致。
  *
+ * 另查第三处：模块内部 `var VERSION = 'x.y.z'`（导出给宿主的 version 字段）。
+ * 有该常量就必须一致——曾出现 bump 只改前两处、内部常量留在旧值的漂移
+ * （coffee 文件头 0.1.3 vs VERSION 0.1.2 等）。blog / curtain 无此常量，跳过。
+ *
  * 背景：曾出现「manifest 已 bump、文件头忘改」的漂移
  * （blog 文件头 0.7.9 vs manifest 0.7.10；curtain 0.3.21 vs 0.3.22）。
  * 本脚本把「两处必须是同一版本」变成可自动检测的断言：
@@ -63,6 +67,13 @@ for (const m of modules) {
   }
   if (r.meta.version !== m.version) {
     errors.push(`[${id}] 版本不一致：manifest="${m.version}" 文件头="${r.meta.version}"`);
+  }
+  /* 第三处：模块内部 var VERSION（导出给宿主的 version 字段）。
+     「有则必须一致，无则跳过」——blog / curtain 没有这个常量。 */
+  const code = fs.readFileSync(file, 'utf8');
+  const vm = code.match(/\bvar\s+VERSION\s*=\s*'([^']*)'/);
+  if (vm && vm[1] !== m.version) {
+    errors.push(`[${id}] 内部变量不一致：manifest="${m.version}" var VERSION="${vm[1]}"`);
   }
 }
 

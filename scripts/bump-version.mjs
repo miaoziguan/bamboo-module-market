@@ -70,9 +70,19 @@ if (!m) {
 }
 const meta = JSON.parse(m[1]);
 meta.version = next;
-const rebuilt = code.slice(0, i) + `${TAG} ${JSON.stringify(meta)} */` + after.slice(m[0].length);
-fs.writeFileSync(file, rebuilt);
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+let rebuilt = code.slice(0, i) + `${TAG} ${JSON.stringify(meta)} */` + after.slice(m[0].length);
 
-console.log(`✅ ${id}: ${old} → ${next}（manifest 与文件头已同步）`);
+// 3) 模块内部的 var VERSION（存在则必须同步，否则三处漂移：manifest / 文件头 / 内部常量）
+//    blog / curtain 没有这个常量，故「有则改、无则跳过」。
+const VER_RE = /(\bvar\s+VERSION\s*=\s*')([^']*)(')/;
+if (VER_RE.test(rebuilt)) {
+  rebuilt = rebuilt.replace(VER_RE, `$1${next}$3`);
+  fs.writeFileSync(file, rebuilt);
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  console.log(`✅ ${id}: ${old} → ${next}（manifest / 文件头 / 内部 VERSION 已同步）`);
+} else {
+  fs.writeFileSync(file, rebuilt);
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  console.log(`✅ ${id}: ${old} → ${next}（manifest 与文件头已同步；该模块无内部 VERSION）`);
+}
 console.log('提醒：请补充 manifest 的 description 变更说明，再提交。');

@@ -63,17 +63,22 @@ bamboo-module-market/
 
 ## 版本一致性（机制保证）
 
-模块版本号在**两处**出现，必须始终一致，否则市场「可更新」判定 / 已安装版本展示会出现漂移：
+模块版本号最多在**三处**出现，必须始终一致，否则市场「可更新」判定 / 已安装版本展示会出现漂移：
 
 1. `manifest.json` → `modules[i].version`
 2. `modules/<id>.js` 顶部 `__bamboo_module_ {…"version":…}`
+3. `modules/<id>.js` 内部 `var VERSION = 'x.y.z'`（导出给宿主的 `version` 字段；blog / curtain 无此常量，跳过）
+
+第 3 处曾长期漏管：bump 只改前两处，导致 coffee/tea/wine 的内部常量各落后一个版本
+（文件头 0.1.3 vs VERSION 0.1.2）。现已纳入校验与 bump。
 
 为避免「manifest 已 bump、文件头忘改」这类问题，本仓库提供：
 
-- **校验**：`npm run check:versions`（`scripts/check-versions.mjs`）——逐条比对 manifest 与文件头版本，
-  并反向检查 `modules/` 下的 `.js` 是否都已登记在 manifest。不一致即非零退出。
+- **校验**：`npm run check:versions`（`scripts/check-versions.mjs`）——逐条比对 manifest、文件头，
+  以及模块内部 `var VERSION`（有则必须一致），并反向检查 `modules/` 下的 `.js` 是否都已登记在 manifest。
+  不一致即非零退出。
 - **同步 bump**：`npm run bump -- <id> --patch`（也支持 `<id> <x.y.z>` / `--minor` / `--major`）
-  ——一条命令同时修改 manifest 与文件头，从源头消除「双写」。
+  ——一条命令同时修改 manifest、文件头与内部 `var VERSION`，从源头消除「多处双写」。
 - **CI**：`.github/workflows/check-versions.yml` 在 `push` / `PR` 时自动跑校验。
 - **本地 pre-commit**：`.githooks/pre-commit` 提交前拦截。一次性启用：
 
@@ -103,7 +108,7 @@ WebGL 失败降级、旧存档词表迁移、`theme-dark` 生效。`--quick`（`
 ### 发布流程（推荐）
 
 ```sh
-npm run bump -- blog --patch     # 同步 bump manifest + 文件头（自动 patch+1）
+npm run bump -- blog --patch     # 同步 bump manifest + 文件头 + 内部 VERSION（自动 patch+1）
 # 手动补充 manifest 里该模块 description 的变更说明
 npm run check:versions           # 复核一致性
 npm run check:fx                 # 复核质感增强的关档回退

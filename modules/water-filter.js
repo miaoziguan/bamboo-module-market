@@ -1,6 +1,6 @@
-/* __bamboo_module_ {"id":"water-filter","name":"海水过滤器","version":"0.1.1","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
+/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.1.2","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
 /**
- * 海水过滤器 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
+ * 滤水法宝 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
  * 继承茶/酒/咖啡同族模板：背景令牌、竖排题字投影、器物白瓷/青玉光照、设置面板与交互口径。
  * 领域层（每日目标、杯数、跨日重置、饮水撤销）逐字保留；不联网、不读写 vault。
  */
@@ -8,8 +8,8 @@
   'use strict';
 
   var ID = 'water-filter';
-  var TITLE = '海水过滤器';
-  var VERSION = '0.1.0';
+  var TITLE = '滤水法宝';
+  var VERSION = '0.1.2';
   var SCHEMA_VERSION = 1;
   var GLOBAL_NAME = '__bamboo_module_' + ID.replace(/[^A-Za-z0-9_$]/g, '_');
 
