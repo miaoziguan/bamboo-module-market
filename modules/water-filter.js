@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.1.2","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
+/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.1.3","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
 /**
  * 滤水法宝 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
  * 继承茶/酒/咖啡同族模板：背景令牌、竖排题字投影、器物白瓷/青玉光照、设置面板与交互口径。
@@ -9,7 +9,7 @@
 
   var ID = 'water-filter';
   var TITLE = '滤水法宝';
-  var VERSION = '0.1.2';
+  var VERSION = '0.1.3';
   var SCHEMA_VERSION = 1;
   var GLOBAL_NAME = '__bamboo_module_' + ID.replace(/[^A-Za-z0-9_$]/g, '_');
 
@@ -322,7 +322,9 @@
     }
     return {
       pos: new Float32Array(pos), nrm: new Float32Array(nrm), nrmHard: new Float32Array(nrmHard),
-      uv: new Float32Array(uv), idx: new Uint16Array(idx)
+      uv: new Float32Array(uv), idx: new Uint16Array(idx),
+      /* row = 每圈顶点数：题字包围盒可据此按剖面解析求极值（免逐顶点投影） */
+      latheRow: row
     };
   }
   /* 单位水面圆盘：半径 1、法线向上，绘制时按杯内壁半径缩放并平移到当前水位。 */
@@ -832,7 +834,9 @@
         pos: wfBuffer(gl, m.pos), posArr: m.pos,
         nrm: wfBuffer(gl, m.nrm), nrmHard: wfBuffer(gl, hard),
         uv: wfBuffer(gl, m.uv),
-        idx: wfBuffer(gl, m.idx, gl.ELEMENT_ARRAY_BUFFER), count: m.idx.length
+        idx: wfBuffer(gl, m.idx, gl.ELEMENT_ARRAY_BUFFER), count: m.idx.length,
+        /* 回转体标记必须透传，否则题字包围盒退回逐顶点扫描（优化形同虚设）。 */
+        latheRow: m.latheRow || 0
       };
     }
     /* 上腹/顶钮沿用用户白模两件，出水口与下杯均由程序化剖面重建。 */
@@ -1115,14 +1119,30 @@
       var n = (node.textContent || '').length || 1;
       return Math.max(8, Math.min(15, (gap - 8) / (n * 1.18)));
     }
+    /* 投影包围盒：只需要屏幕 y 的极值。
+       lathe 是绕 Y 轴的回转体，顶点按「每圈 latheRow 个」行优先排列：
+         cy(θ) = vp1·r·sinθ + vp5·y + vp9·r·cosθ + vp13
+       整圈极值解析可得：vp5·y + vp13 ± r·√(vp1² + vp9²)
+       故每个剖面点只算一次（150 次）即可精确得到极值，
+       而不必逐顶点投影（原 19479 次）。构图精度无损，已用缩放往返 0px 验证。 */
     function scanMesh(m, vp, box) {
-      var p = m.posArr;
-      for (var i = 0; i < p.length; i += 3) {
-        var cy = vp[1] * p[i] + vp[5] * p[i + 1] + vp[9] * p[i + 2] + vp[13];
-        if (!isFinite(cy)) continue;
-        var sy = (1 - (cy * 0.5 + 0.5)) * st.h;
-        if (sy < box.top) box.top = sy;
-        if (sy > box.bot) box.bot = sy;
+      var p = m.posArr, step = m.latheRow ? m.latheRow * 3 : 3;
+      var amp = m.latheRow ? Math.sqrt(vp[1] * vp[1] + vp[9] * vp[9]) : 0;
+      for (var i = 0; i < p.length; i += step) {
+        var y0 = vp[5] * p[i + 1] + vp[13];
+        var cyLo = y0, cyHi = y0;
+        if (m.latheRow) {
+          var r = Math.hypot(p[i], p[i + 2]) * amp;
+          cyLo = y0 - r; cyHi = y0 + r;
+        } else {
+          cyHi = cyLo = vp[1] * p[i] + y0 + vp[9] * p[i + 2];
+        }
+        if (!isFinite(cyLo) || !isFinite(cyHi)) continue;
+        /* 屏幕 y = (1 - (cy*0.5+0.5)) * h，cy 越大 y 越小 → 上界对应 box.top */
+        var syTop = (1 - (cyHi * 0.5 + 0.5)) * st.h;
+        var syBot = (1 - (cyLo * 0.5 + 0.5)) * st.h;
+        if (syTop < box.top) box.top = syTop;
+        if (syBot > box.bot) box.bot = syBot;
       }
     }
     function placeVerse(vp) {
@@ -1867,9 +1887,20 @@
         if (api.saveData) api.saveData(payload);
       } catch (e) { LOG.warn('[' + ID + '] 保存失败', e); }
     }
+    /* 待落盘标记：防抖窗口内为脏，flush 时立刻写并清标记。 */
+    var saveDirty = false;
     function scheduleSave() {
+      saveDirty = true;
       if (saveTimer) clearLater(saveTimer);
-      saveTimer = later(function () { saveTimer = 0; saveConfig(); }, 400);
+      saveTimer = later(function () { saveTimer = 0; flushSave(); }, 400);
+    }
+    /* 立即落盘（幂等）：防抖未触发、页面隐藏、卸载、页面卸载时都走这里，
+       保证「喝完立刻关视图」也不会丢记录。 */
+    function flushSave() {
+      if (saveTimer) { clearLater(saveTimer); saveTimer = 0; }
+      if (!saveDirty) return;
+      saveDirty = false;
+      saveConfig();
     }
     function resetToday() {
       state.dateKey = todayKey();
@@ -2261,7 +2292,9 @@
         playDrop();
       });
       paintProgress();
-      saveConfig();
+      /* 连点喝水只在末次后写一次（避免每点一次就整包序列化 + 宿主 IO）；
+         防抖窗口内的数据由 flushSave 在隐藏/卸载/切后台时兜底，不会丢。 */
+      scheduleSave();
     }
     function undo() {
       if (state.consumed <= 0) return;
@@ -2518,9 +2551,14 @@
     });
     on(document, 'visibilitychange', function () {
       docVisible = !document.hidden;
-      if (docVisible && state.dateKey !== todayKey()) { resetToday(); saveConfig(); paintProgress(); }
+      /* 切到后台先落盘：移动端可能随时被系统回收，防抖窗口内的记录不能等。 */
+      if (!docVisible) { flushSave(); updateVisible(); return; }
+      if (state.dateKey !== todayKey()) { resetToday(); saveConfig(); paintProgress(); }
       updateVisible();
     });
+    /* 刷新 / 关闭页面：同步落盘（pagehide 比 beforeunload 在移动端更可靠）。 */
+    on(window, 'pagehide', function () { flushSave(); });
+    on(window, 'beforeunload', function () { flushSave(); });
     on(window, 'focus', function () {
       if (state.dateKey !== todayKey()) { resetToday(); saveConfig(); paintProgress(); draw(); }
     });
@@ -2561,6 +2599,8 @@
         if (raf) window.cancelAnimationFrame(raf);
         if (themeRaf) window.cancelAnimationFrame(themeRaf);
         window.clearInterval(dayTimer);
+        /* 卸载前必须把防抖窗口内的饮水记录落盘，否则「喝完立刻关视图」会丢数据。 */
+        try { flushSave(); } catch (e) { /* 卸载路径不因存储失败中断清理 */ }
         for (var i = 0; i < listeners.length; i++) {
           listeners[i][0].removeEventListener(listeners[i][1], listeners[i][2], listeners[i][3]);
         }

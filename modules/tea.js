@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.11.8","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
+/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.11.9","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
 /**
  * 不如吃茶去 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -17,7 +17,7 @@
 
   var ID = 'tea';
   var TITLE = '不如吃茶去';
-  var VERSION = '0.11.8';
+  var VERSION = '0.11.9';
 
   /* ══════════════════════ 渲染器（原稿数值 · 手写 WebGL） ══════════════════════ */
 
@@ -178,7 +178,12 @@
         idx.push(A, C, B, B, C, D);
       }
     }
-    return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), nrmHard: new Float32Array(nrmHard), idx: new Uint16Array(idx), uv: new Float32Array(uv) };
+    /* latheRow = 每圈顶点数：题字包围盒可据此按剖面解析求极值（免逐顶点投影）。
+       注意只加在 buildLathe 上 —— buildDisc / buildLeaves 不是回转体。 */
+    return {
+      pos: new Float32Array(pos), nrm: new Float32Array(nrm), nrmHard: new Float32Array(nrmHard),
+      idx: new Uint16Array(idx), uv: new Float32Array(uv), latheRow: row
+    };
   }
 
   function buildDisc(r, y, segments) {
@@ -706,7 +711,10 @@
         nrmHard: m.nrmHard && m.nrmHard.length ? buffer(gl, m.nrmHard) : null,
         uv: m.uv && m.uv.length ? buffer(gl, m.uv) : null,
         idx: buffer(gl, m.idx, gl.ELEMENT_ARRAY_BUFFER),
-        count: m.idx.length
+        count: m.idx.length,
+        /* 回转体标记必须透传，否则题字包围盒退回逐顶点扫描（优化形同虚设）。 */
+        latheRow: m.latheRow || 0,
+        latheVerts: m.latheVerts || (m.latheRow ? (m.pos.length / 3) : 0)
       };
     }
     var M = {
@@ -953,10 +961,36 @@
       /* 直接投影真实网格顶点——与渲染逐顶点一致，杜绝任何「剖面/样条/圆周近似」误差。
          freeze 态下 yaw=0、bob=0，model 为单位阵，顶点可直接用 vp 投影；
          自转时车削体旋转对称，包围盒 y 范围不变。 */
+      /* 投影包围盒：只需要屏幕 y 的极值。
+         盖/碗/托都是绕 Y 轴的回转体，顶点按「每圈 latheRow 个」行优先排列：
+           cy(θ) = vp1·r·sinθ + vp5·y + vp9·r·cosθ + vp13
+         整圈极值解析可得：vp5·y + vp13 ± r·√(vp1² + vp9²)
+         故每个剖面点只算一次（约 150 次）即可精确得到极值，不必逐顶点（约 2 万次）。
+         三件合计从 58437 次降到约 450 次。非回转体（buildDisc/buildLeaves）
+         没有 latheRow，自动退回逐顶点路径。 */
       function scanMesh(m) {
-        var p = m.posArr, bad = 0;
-        for (var i = 0; i < p.length; i += 3) {
-          var cy = vp[1] * p[i] + vp[5] * p[i+1] + vp[9] * p[i+2] + vp[13];
+        var p = m.posArr, row = m.latheRow, lv = m.latheVerts || 0;
+        var amp = row ? Math.sqrt(vp[1] * vp[1] + vp[9] * vp[9]) : 0;
+        function put(cyLo, cyHi) {
+          if (!isFinite(cyLo) || !isFinite(cyHi)) return;
+          /* 屏幕 y = (1 - (cy*0.5+0.5)) * h，cy 越大 y 越小 */
+          var syTop = (1 - (cyHi * 0.5 + 0.5)) * state.h;
+          var syBot = (1 - (cyLo * 0.5 + 0.5)) * state.h;
+          if (syTop < top) top = syTop;
+          if (syBot > bot) bot = syBot;
+        }
+        if (row && lv > 0) {
+          var lim = lv * 3;
+          for (var i = 0; i < lim; i += row * 3) {
+            var y0 = vp[5] * p[i + 1] + vp[13];
+            var r = Math.hypot(p[i], p[i + 2]) * amp;
+            put(y0 - r, y0 + r);
+          }
+          return;
+        }
+        var bad = 0;
+        for (var k = 0; k < p.length; k += 3) {
+          var cy = vp[1] * p[k] + vp[5] * p[k + 1] + vp[9] * p[k + 2] + vp[13];
           if (!isFinite(cy)) { bad++; continue; }
           var sy = (1 - (cy * 0.5 + 0.5)) * state.h;
           if (sy < top) top = sy;

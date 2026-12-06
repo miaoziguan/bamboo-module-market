@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"wine","name":"将进酒杯莫停","version":"0.3.21","fab":{"icon":"gourd","label":"饮酒"},"location":"left"} */
+/* __bamboo_module_ {"id":"wine","name":"将进酒杯莫停","version":"0.3.22","fab":{"icon":"gourd","label":"饮酒"},"location":"left"} */
 /**
  * 将进酒 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -18,7 +18,7 @@
 
   var ID = 'wine';
   var TITLE = '将进酒杯莫停';
-  var VERSION = '0.3.21';
+  var VERSION = '0.3.22';
 
   /* ══════════════════════ 渲染器（原稿数值 · 手写 WebGL） ══════════════════════ */
 
@@ -216,7 +216,12 @@
         idx.push(A, C, B, B, C, D);
       }
     }
-    return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), nrmHard: new Float32Array(nrmHard), idx: new Uint16Array(idx), uv: new Float32Array(uv) };
+    return {
+      pos: new Float32Array(pos), nrm: new Float32Array(nrm), nrmHard: new Float32Array(nrmHard),
+      idx: new Uint16Array(idx), uv: new Float32Array(uv),
+      /* 每圈顶点数：题字包围盒可据此按剖面解析求极值（免逐顶点投影） */
+      latheRow: row
+    };
   }
 
   /* ══ 如意竖柄：短颈上的三瓣云头 ══
@@ -253,6 +258,10 @@
 
   function mergeGeom(parts) {
     var pos = [], nrm = [], nrmHard = [], uv = [], idx = [], off = 0;
+    /* 首个 part 若为回转体，其顶点在合并结果里保持行优先前缀，
+       题字扫描可对这段用解析极值、其余（云头等）仍逐顶点。 */
+    var latheRow = parts[0] && parts[0].latheRow ? parts[0].latheRow : 0;
+    var latheVerts = latheRow ? (parts[0].pos.length / 3) : 0;
     function push(dst, src) { for (var i = 0; i < src.length; i++) dst.push(src[i]); }
     for (var k = 0; k < parts.length; k++) {
       var m = parts[k];
@@ -263,10 +272,12 @@
       for (var j = 0; j < m.idx.length; j++) idx.push(m.idx[j] + off);
       off += m.pos.length / 3;
     }
-    return {
+    var out = {
       pos: new Float32Array(pos), nrm: new Float32Array(nrm),
       nrmHard: new Float32Array(nrmHard), idx: new Uint16Array(idx), uv: new Float32Array(uv)
     };
+    if (latheRow) { out.latheRow = latheRow; out.latheVerts = latheVerts; }
+    return out;
   }
 
   /* ══ 纹样：画在 2D 画布上再上传成贴图 ══
@@ -762,7 +773,11 @@
         nrmHard: m.nrmHard && m.nrmHard.length ? buffer(gl, m.nrmHard) : null,
         uv: m.uv && m.uv.length ? buffer(gl, m.uv) : null,
         idx: buffer(gl, m.idx, gl.ELEMENT_ARRAY_BUFFER),
-        count: m.idx.length
+        count: m.idx.length,
+        /* 回转体标记必须透传，否则题字包围盒退回逐顶点扫描（优化形同虚设）。
+           纯回转体（未经 mergeGeom）没有 latheVerts，默认整段都是回转体。 */
+        latheRow: m.latheRow || 0,
+        latheVerts: m.latheVerts || (m.latheRow ? (m.pos.length / 3) : 0)
       };
     }
     var M = {
@@ -1008,11 +1023,38 @@
       /* 直接投影真实网格顶点——与渲染逐顶点一致，杜绝任何「剖面/样条/圆周近似」误差。
          freeze 态下 yaw=0、bob=0，model 为单位阵，顶点可直接用 vp 投影；
          自转时车削体旋转对称，包围盒 y 范围不变。 */
+      /* 投影包围盒：只需要屏幕 y 的极值。
+         回转体（车削瓶身/瓶塞）顶点按「每圈 latheRow 个」行优先排列：
+           cy(θ) = vp1·r·sinθ + vp5·y + vp9·r·cosθ + vp13
+         整圈极值解析可得：vp5·y + vp13 ± r·√(vp1² + vp9²)
+         故每个剖面点只算一次（约 150 次）即可精确得到极值，不必逐顶点（约 2 万次）。
+         合并进瓶塞的云头不是回转体，位于 latheVerts 之后，仍逐顶点扫。 */
       function scanMesh(m, isVessel) {
-        var p = m.posArr, bad = 0;
-        for (var i = 0; i < p.length; i += 3) {
-          var cy = vp[1] * p[i] + vp[5] * p[i+1] + vp[9] * p[i+2] + vp[13];
-          if (!isFinite(cy)) { bad++; continue; }
+        var p = m.posArr, row = m.latheRow, lv = m.latheVerts || 0;
+        var amp = row ? Math.sqrt(vp[1] * vp[1] + vp[9] * vp[9]) : 0;
+        function put(cyLo, cyHi) {
+          if (!isFinite(cyLo) || !isFinite(cyHi)) return;
+          /* 屏幕 y = (1 - (cy*0.5+0.5)) * h，cy 越大 y 越小 */
+          var syTop = (1 - (cyHi * 0.5 + 0.5)) * state.h;
+          var syBot = (1 - (cyLo * 0.5 + 0.5)) * state.h;
+          if (syTop < top) top = syTop;
+          if (isVessel && syTop < topVessel) topVessel = syTop;
+          if (syBot > bot) bot = syBot;
+        }
+        /* 1) 回转段：按剖面点解析 */
+        if (row && lv > 0) {
+          var lim = lv * 3;
+          for (var i = 0; i < lim; i += row * 3) {
+            var y0 = vp[5] * p[i + 1] + vp[13];
+            var r = Math.hypot(p[i], p[i + 2]) * amp;
+            put(y0 - r, y0 + r);
+          }
+        }
+        /* 2) 非回转段（云头等）：逐顶点 */
+        var start = (row && lv > 0) ? lv * 3 : 0;
+        for (var k = start; k < p.length; k += 3) {
+          var cy = vp[1] * p[k] + vp[5] * p[k + 1] + vp[9] * p[k + 2] + vp[13];
+          if (!isFinite(cy)) continue;
           var sy = (1 - (cy * 0.5 + 0.5)) * state.h;
           if (sy < top) top = sy;
           if (isVessel && sy < topVessel) topVessel = sy;
@@ -1022,9 +1064,28 @@
       scanMesh(M.vessel, true); scanMesh(M.stopper);
       /* 布局只在「器物屏幕边界 / 画布尺寸」变化时重算：
          下面要读 offsetHeight 强制重排，不能在自转的每一帧都做。 */
-      var lk = Math.round(top) + ':' + Math.round(bot) + ':' + state.w + 'x' + state.h + ':' + (opts.tyRef ? opts.tyRef.v.toFixed(4) : '0');
+      /* ty 按「半个屏幕像素」量化后参与缓存键：ty 与屏幕位移的换算是 Δpx = -Δty × h / 2，
+         原来 toFixed(4) 会把 0.02px 级的变化也当成新键，导致明明看不出差别的帧反复重排。 */
+      var lk = Math.round(top) + ':' + Math.round(bot) + ':' + state.w + 'x' + state.h + ':' +
+        (opts.tyRef ? Math.round(opts.tyRef.v * state.h) : 0);
       if (el._vKey === lk) return;
       el._vKey = lk;
+      /* ── 先把本帧需要的几何全部读完，再动样式 ──
+         写 --wine-ground-y / fontSize 之后再 getBoundingClientRect，
+         浏览器必须立刻同步重排（样式已脏）。自转时这占到约七分之一的帧，
+         拖拽时几乎每步一次 —— 是之前「重排 84 次/10s」的根因。
+         把读取集中到写入之前后，这些查询都命中干净的布局缓存。 */
+      if (!vTipEl) vTipEl = el.parentNode && el.parentNode.querySelector('.wine-tip');
+      if (!vCardEl) vCardEl = el.parentNode && el.parentNode.querySelector('.wine-card');
+      if (!vCountEl) vCountEl = el.querySelector('.wine-count');
+      if (!vGearEl) vGearEl = el.querySelector('.wine-tools');
+      var stR = el.getBoundingClientRect();
+      var tipAbs = vTipEl ? vTipEl.getBoundingClientRect().top : (stR.top + state.h);
+      var cardRect = vCardEl ? vCardEl.getBoundingClientRect() : null;
+      var cardBoxH = vCardEl ? (vCardEl.offsetHeight || 0) : 0;
+      var gearH = vGearEl ? (el._gearH || (el._gearH = vGearEl.offsetHeight || 0)) : 0;
+      var countBoxH = vCountEl ? (el._cntH0 || (el._cntH0 = vCountEl.offsetHeight || 0)) : 0;
+
       /* 落地暗部跟着投影出来的瓶底走：不写死 bottom，窄栏/不同字号下都不会掉到题字下面。 */
       if (el.stage) el.stage.style.setProperty('--wine-ground-y', Math.round(bot - 2) + 'px');
 
@@ -1046,16 +1107,28 @@
       var fs = Math.min(
         verseSize(2 * (top - 8 - state.h * VERSE_TOP), vTopEl),
         verseSize(2 * (state.h * (VERSE_BOT - VERSE_BOT_LIFT) - 8 - bot), vBotEl));
-      [vTopEl, vBotEl].forEach(function (nd) { nd.style.fontSize = fs.toFixed(1) + 'px'; });
-      vTopEl.style.visibility = top > 24 ? '' : 'hidden';
-      vBotEl.style.visibility = (state.h - bot) > 24 ? '' : 'hidden';
+      /* 字号死区 + 高度缓存：写 fontSize 之后再读 offsetHeight 会强制同步布局，
+         而自转时字号绝大多数帧其实不变 —— 只有真的跨过死区才写、才需要重读高度。 */
+      /* 死区 0.5px：竖排中文换字号要整列重栅格化，且写字号后必须重读 offsetHeight
+         （会强制布局）。0.1px 级的变化肉眼无感，却让自转时每十帧白做一次布局。 */
+      if (el._fsNum == null || Math.abs(fs - el._fsNum) > 0.5) {
+        el._fsNum = fs;
+        var fsTxt = fs.toFixed(1);
+        vTopEl.style.fontSize = fsTxt + 'px';
+        vBotEl.style.fontSize = fsTxt + 'px';
+        el._vhT = 0; el._vhB = 0;          /* 字号变了才作废高度缓存 */
+      }
+      var visT = top > 24 ? '' : 'hidden';
+      var visB = (state.h - bot) > 24 ? '' : 'hidden';
+      if (el._visT !== visT) { el._visT = visT; vTopEl.style.visibility = visT; }
+      if (el._visB !== visB) { el._visB = visB; vBotEl.style.visibility = visB; }
 
       /* 文案与器物解耦（用户要求）：两列题字锚定舞台固定比例、绝不随器物移动；
          盖碗则由投影 ty 偏移校正到两句的正中间（见下方 ty 修正）。
          比例取自长期构图的实际测量（上联中心约 13.5%、下联约 71% 舞台高）。 */
-      var stR = el.getBoundingClientRect();
-      var vhT = vTopEl.offsetHeight || 0;
-      var vhB = vBotEl.offsetHeight || 0;
+      /* 高度只在字号变更后重读；否则命中缓存，避免每帧强制布局。 */
+      var vhT = el._vhT || (el._vhT = vTopEl.offsetHeight || 0);
+      var vhB = el._vhB || (el._vhB = vBotEl.offsetHeight || 0);
       var yTop = Math.round(state.h * VERSE_TOP);
       /* yBot = 老锚点（舞台 85.5%）：录茶列/卡片等下游布局仍挂它，位置不变 */
       var yBot = Math.round(state.h * (VERSE_BOT - VERSE_BOT_LIFT));
@@ -1081,24 +1154,18 @@
         }
       }
 
-      if (!vTipEl) vTipEl = el.parentNode && el.parentNode.querySelector('.wine-tip');
-      if (!vCountEl) vCountEl = el.querySelector('.wine-count');
-      var vR = vBotEl.getBoundingClientRect();
-      if (!vTipEl) vTipEl = el.parentNode && el.parentNode.querySelector('.wine-tip');
-      var tipTop = vTipEl ? (vTipEl.getBoundingClientRect().top - stR.top) : state.h;
+      var tipTop = vTipEl ? (tipAbs - stR.top) : state.h;
       /* 数量列挂「吃茶去」当前视觉位（yBotV）：居中于题字与工具行之间的空白（用户红框位） */
       var from = yBotV + vhB / 2 + 24;
 
       /* 「录茶六十」与设置按钮同处下题字与页脚之间，单独给谁一个固定偏移都会互相压。
          所以把两者当成一组：总高 = 数量 + 间距 + 按钮，整体在这段空白里居中。 */
-      if (!vGearEl) vGearEl = el.querySelector('.wine-tools');
-      var cntH = vCountEl ? vCountEl.offsetHeight : 0;
-      var gearH = vGearEl ? vGearEl.offsetHeight : 0;
+      var cntH = countBoxH;
 
       /* 工具行锚在页脚之上（竖排后它变高了，不能再和数量挤在一起算整组），
          数量则在上方剩余空间里居中；空间不足就隐藏数量。 */
       var toolsTop = Math.round(tipTop - 8 - gearH);
-      if (vGearEl) vGearEl.style.top = toolsTop + 'px';
+      if (vGearEl && el._toolsY !== toolsTop) { el._toolsY = toolsTop; vGearEl.style.top = toolsTop + 'px'; }
 
       if (vCountEl) {
         var bandTop = from, bandBot = toolsTop - 8, bandH = bandBot - bandTop;
@@ -1106,28 +1173,35 @@
            实在不行才隐藏，避免在不该消失的画幅上直接消失。 */
         var cn = (vCountEl.textContent || '').length || 1;
         var fsC = Math.max(9, Math.min(15, (bandH - 6) / (cn * 1.3)));
-        vCountEl.style.fontSize = fsC.toFixed(1) + 'px';
-        cntH = vCountEl.offsetHeight || 0;
-        if (bandH >= cntH + 4) {
-          vCountEl.style.visibility = '';
-          vCountEl.style.top = Math.round(bandTop + bandH / 2) + 'px';   /* translateY(-50%)：top 是中心 */
-        } else vCountEl.style.visibility = 'hidden';
+        /* 同题字：字号跨过 0.5px 才写、才重读高度（写字号后读 offsetHeight 会强制布局）。 */
+        if (el._fsC == null || Math.abs(fsC - el._fsC) > 0.5) {
+          el._fsC = fsC;
+          vCountEl.style.fontSize = fsC.toFixed(1) + 'px';
+          el._cntH = 0;
+        }
+        cntH = el._cntH || (el._cntH = vCountEl.offsetHeight || 0);
+        var cntTop = Math.round(bandTop + bandH / 2);
+        var cntVis = bandH >= cntH + 4 ? '' : 'hidden';
+        if (el._cntVis !== cntVis) { el._cntVis = cntVis; vCountEl.style.visibility = cntVis; }
+        if (cntVis === '' && el._cntY !== cntTop) {
+          el._cntY = cntTop;
+          vCountEl.style.top = cntTop + 'px';   /* translateY(-50%)：top 是中心 */
+        }
       }
 
-      if (!vCardEl) vCardEl = el.parentNode && el.parentNode.querySelector('.wine-card');
       if (vCardEl) {
         /* 一次性算出目标位置再写入，不做「先写后量再改」——那种写法在小画幅下会读到旧值。
            基准：卡片与录茶列共用同一条带（吃茶去↔工具行空白），且**带心对齐**——
            卡片中心 = 带心（录茶列居中处），这样它落在「录茶七十二所在区域」而非带顶。
            CARD_DROP（默认 0）：在带心基础上再下压的量（正 = 更靠下）。
            上限：文案最后一行不能压到页脚，留 8px。 */
-        var cR = vCardEl.getBoundingClientRect();
+        var cR = cardRect || vCardEl.getBoundingClientRect();
         var curOff = parseFloat(vCardEl.style.top || '0') || 0;
         var flowTop = cR.top - curOff;                       // 不受 top 影响的布局位置
         var tipEl = vTipEl;
         /* 居中要用卡片「盒子实际高度」而非文案内容高度：开盖前卡片空、内容高≈0，
            但盒子有 min-height，单凭内容高居中会算飞。开盖后内容填满，盒子高即内容高。 */
-        var boxH = vCardEl.offsetHeight || 0;
+        var boxH = cardBoxH;
 
         /* 与录茶列同带：带顶 = 吃茶去底 + 24，带底 = 工具行顶 - 8；卡片中心对齐带心 */
         var bandTopC = yBotV + vhB / 2 + 24;
@@ -1135,7 +1209,7 @@
         var bandCenter = (bandTopC + bandBotC) / 2;
         var want = Math.round(stR.top + bandCenter - boxH / 2 + CARD_DROP);   // 期望的视觉顶（中心对齐录茶列带心）
         if (tipEl && boxH > 0) {
-          var cap = Math.round(tipEl.getBoundingClientRect().top - 2 - boxH);
+          var cap = Math.round(tipAbs - 2 - boxH);
           if (want > cap) want = cap;
         }
         var off = want - Math.round(flowTop);
