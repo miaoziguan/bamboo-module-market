@@ -1,9 +1,9 @@
-/* __bamboo_module_ {"id":"dossier","name":"竹林资料箱","version":"0.12.3","fab":{"icon":"archive","label":"资料"},"location":"left"} */
+/* __bamboo_module_ {"id":"dossier","name":"竹林人皇幡","version":"0.12.4","fab":{"icon":"archive","label":"资料"},"location":"left"} */
 /**
- * 竹林资料箱 · 竹林模块（单文件自包含 · 零依赖）
+ * 竹林人皇幡 · 竹林模块（单文件自包含 · 零依赖）
  *
  * 与「博客写立得」同源、不同命：博客是读者向的成品陈列（拍立得吐纸），
- * 资料箱是写作者向的前期工坊——收集、阅读、分拣、摘抄，再把资料养成文章。
+ * 人皇幡是写作者向的前期工坊——收集、阅读、分拣、摘抄，再把资料养成文章。
  *
  * 器物颜色完整跟随主题：observeTheme 监听 documentElement 的 class + style，
  * 明暗/色相/明度偏移任一变化都触发 glMount.applyTheme() 重取色（无需重载）。
@@ -1342,9 +1342,9 @@ var __bamboo_module_dossier = (function () {
   }
   function renderSettingsForm() {
     var t = nightIntensity();
-    return '<div class="bm-head"><div class="bm-title">资料箱设置</div><div class="bm-hint2">改动即时生效并自动保存</div></div>' +
+    return '<div class="bm-head"><div class="bm-title">人皇幡设置</div><div class="bm-hint2">改动即时生效并自动保存</div></div>' +
       '<section class="bm-sec"><div class="bm-sec-h">资料来源</div>' +
-        formField('rootFolder', '资料根目录', '放入即收进资料箱', state.rootFolder, 'vault 内文件夹') +
+        formField('rootFolder', '资料根目录', '放入即收进人皇幡', state.rootFolder, 'vault 内文件夹') +
         formField('noteRoot', '伴生笔记目录', '填写后保留原文结构', state.noteRoot, '留空=原文同目录/炼化') +
         formField('archiveRoot', '毕业归档目录', '已炼化文章毕业后笔记放这里', state.archiveRoot, '炼化成果') +
         '<div class="bm-migrate"><button type="button" class="bm-btn" data-act="migrateNotes">迁移已有伴生笔记</button></div>' +
@@ -2181,7 +2181,7 @@ var __bamboo_module_dossier = (function () {
   }
 
   return {
-    name: '竹林资料箱',
+    name: '竹林人皇幡',
     mount: function (container, a) {
       api = a;
       root = container;
