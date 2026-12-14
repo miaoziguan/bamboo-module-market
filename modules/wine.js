@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"wine","name":"将进酒杯莫停","version":"0.4.1","fab":{"icon":"gourd","label":"饮酒"},"location":"left"} */
+/* __bamboo_module_ {"id":"wine","name":"将进酒杯莫停","version":"0.4.2","fab":{"icon":"gourd","label":"饮酒"},"location":"left"} */
 /**
  * 将进酒 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -18,7 +18,7 @@
 
   var ID = 'wine';
   var TITLE = '将进酒杯莫停';
-  var VERSION = '0.4.1';
+  var VERSION = '0.4.2';
 
   /* ══════════════════════ 渲染器（原稿数值 · 手写 WebGL） ══════════════════════ */
 
@@ -2067,7 +2067,9 @@
     el.note = wrap.querySelector('.wine-note');
     el.brew = wrap.querySelector('.wine-brew');
     el.save = wrap.querySelector('.wine-save');
-    el.cabLink = wrap.querySelector('.wine-link');
+    /* 精确按 data-act 取柜子链接：复位按钮也用 *-link 样式且在它之前，
+       用泛化的 .*-link 会命中复位按钮，导致点复位同时打开柜子。 */
+    el.cabLink = wrap.querySelector('.wine-link[data-act="open-cab"]');
     el.dialog = wrap.querySelector('.wine-dialog');
     el.cabPanel = wrap.querySelector('.wine-cab-panel');
     el.cabList = wrap.querySelector('.wine-cab-list');

@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.12.1","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
+/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.12.2","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
 /**
  * 不如吃茶去 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -17,7 +17,7 @@
 
   var ID = 'tea';
   var TITLE = '不如吃茶去';
-  var VERSION = '0.12.1';
+  var VERSION = '0.12.2';
 
   /* ══════════════════════ 渲染器（原稿数值 · 手写 WebGL） ══════════════════════ */
 
@@ -1963,7 +1963,9 @@
     el.note = wrap.querySelector('.tea-note');
     el.brew = wrap.querySelector('.tea-brew');
     el.save = wrap.querySelector('.tea-save');
-    el.cabLink = wrap.querySelector('.tea-link');
+    /* 精确按 data-act 取柜子链接：复位按钮也用 *-link 样式且在它之前，
+       用泛化的 .*-link 会命中复位按钮，导致点复位同时打开柜子。 */
+    el.cabLink = wrap.querySelector('.tea-link[data-act="open-cab"]');
     el.dialog = wrap.querySelector('.tea-dialog');
     el.cabPanel = wrap.querySelector('.tea-cab-panel');
     el.cabList = wrap.querySelector('.tea-cab-list');

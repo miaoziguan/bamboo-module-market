@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"coffee","name":"咖啡时刻","version":"0.2.1","fab":{"icon":"flame","label":"喝咖啡"},"location":"left"} */
+/* __bamboo_module_ {"id":"coffee","name":"咖啡时刻","version":"0.2.2","fab":{"icon":"flame","label":"喝咖啡"},"location":"left"} */
 /**
  * 咖啡时刻 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -14,7 +14,7 @@
   'use strict';
   var ID = 'coffee';
   var TITLE = '咖啡时刻';
-  var VERSION = '0.2.1';
+  var VERSION = '0.2.2';
   /* ══════════════════════ 渲染器（原稿数值 · 手写 WebGL） ══════════════════════ */
   /* ══ 资产 ══════════════════════════════════════════════════════ */
   /* 单节竹节长杯剖面（[半径 r, 高度 y]）。
@@ -1637,7 +1637,9 @@
     el.note = wrap.querySelector('.coffee-note');
     el.brew = wrap.querySelector('.coffee-brew');
     el.save = wrap.querySelector('.coffee-save');
-    el.cabLink = wrap.querySelector('.coffee-link');
+    /* 精确按 data-act 取柜子链接：复位按钮也用 *-link 样式且在它之前，
+       用泛化的 .*-link 会命中复位按钮，导致点复位同时打开柜子。 */
+    el.cabLink = wrap.querySelector('.coffee-link[data-act="open-cab"]');
     el.dialog = wrap.querySelector('.coffee-dialog');
     el.cabPanel = wrap.querySelector('.coffee-cab-panel');
     el.cabList = wrap.querySelector('.coffee-cab-list');
