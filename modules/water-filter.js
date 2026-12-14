@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.3","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
+/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.4","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
 /**
  * 滤水法宝 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
  * 继承茶/酒/咖啡同族模板：背景令牌、竖排题字投影、器物白瓷/青玉光照、设置面板与交互口径。
@@ -9,7 +9,7 @@
 
   var ID = 'water-filter';
   var TITLE = '滤水法宝';
-  var VERSION = '0.2.3';
+  var VERSION = '0.2.4';
   var SCHEMA_VERSION = 1;
   var GLOBAL_NAME = '__bamboo_module_' + ID.replace(/[^A-Za-z0-9_$]/g, '_');
 
@@ -1772,11 +1772,11 @@
                 '<button type="button" class="wf-chip spin" data-s="orbit">环绕</button>' +
               '</div>' +
             '</div>' +
-            /* 复位视角：拖拽或环绕关档后取景会偏，一键回到初始 3/4 取景 */
-            '<div class="wf-field">' +
-              '<span class="wf-field-label">视角</span>' +
-              '<button type="button" class="wf-btn ghost wf-reset-view">复位视角</button>' +
-            '</div>' +
+            /* 复位视角：沿用面板原生 link 语言（整行链接 + 分隔线），
+               与 tea/wine/coffee 的 *-link 同构，但用的是 wf 自己的类名与颜色变量。 */
+            '<button type="button" class="wf-link wf-reset-view">' +
+              '<span>复位视角</span><span class="wf-link-arrow">↺</span>' +
+            '</button>' +
             '<label class="wf-field wf-switch"><span class="wf-field-label">水滴音效</span>' +
               '<input type="checkbox" class="wf-sound" /><span class="track" aria-hidden="true"></span></label>' +
             '<div class="wf-nofx-note">系统已减少动态效果，水流高光会收敛。</div>' +
@@ -2804,14 +2804,14 @@
         'font-size:11px;line-height:1.4;cursor:pointer;white-space:nowrap;opacity:.85;' +
         'transition:color var(--duration-fast) var(--ease-cn),opacity var(--duration-fast) var(--ease-cn);}' +
       '.wf-chip:last-child{border-right:0;}' +
-      /* 面板里的独立动作按钮（复位视角等）：与 tea/wine/coffee 的 *-btn 同款。
-         必须放在 .wf-chip 规则【完整结束】之后 —— 它是多行拼接的，
-         插在中间会让 .wf-chip{ 吞掉后续所有声明。 */
-      '.wf-btn{width:100%;padding:6px 10px;min-height:30px;border-radius:8px;font-size:11px;cursor:pointer;' +
-        'transition:background-color var(--duration-fast) var(--ease-cn),opacity var(--duration-fast) var(--ease-cn);}' +
-      '.wf-btn.ghost{background:transparent;border:1px solid var(--bamboo-border,rgba(0,0,0,.14));' +
-        'color:var(--text-secondary,inherit);}' +
-      '.wf-btn.ghost:hover{opacity:.8;}' +
+      /* 面板原生整行链接（复位视角用）：与 tea/wine/coffee 的 *-link 同构。
+         必须放在 wf-chips / wf-chip 规则【完整结束】之后，插中间会让声明未闭合。 */
+      '.wf-link{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;' +
+        'margin-top:14px;padding:10px 0 0;border:0;border-top:1px solid var(--bamboo-border,rgba(0,0,0,.12));' +
+        'background:none;cursor:pointer;font-family:inherit;font-size:12px;' +
+        'color:var(--text-tertiary,currentColor);opacity:.85;}' +
+      '.wf-link:hover{opacity:1;color:var(--bm-primary,#3a7a3a);}' +
+      '.wf-link-arrow{opacity:.6;}' +
       '.wf-chip.on{background:var(--bm-primary,#3a7a3a);color:#fff;opacity:1;font-weight:600;}' +
       '.wf-chip:hover{opacity:1;}' +
       '.wf-chip:focus-visible{outline:2px solid var(--bm-primary,#3a7a3a);outline-offset:2px;}' +

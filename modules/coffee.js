@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"coffee","name":"咖啡时刻","version":"0.2.0","fab":{"icon":"flame","label":"喝咖啡"},"location":"left"} */
+/* __bamboo_module_ {"id":"coffee","name":"咖啡时刻","version":"0.2.1","fab":{"icon":"flame","label":"喝咖啡"},"location":"left"} */
 /**
  * 咖啡时刻 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -14,7 +14,7 @@
   'use strict';
   var ID = 'coffee';
   var TITLE = '咖啡时刻';
-  var VERSION = '0.2.0';
+  var VERSION = '0.2.1';
   /* ══════════════════════ 渲染器（原稿数值 · 手写 WebGL） ══════════════════════ */
   /* ══ 资产 ══════════════════════════════════════════════════════ */
   /* 单节竹节长杯剖面（[半径 r, 高度 y]）。
@@ -1614,10 +1614,11 @@
               '</div>' +
             '</div>' +
             /* 复位视角：拖拽或环绕关档后取景会偏，这里一键回到初始 3/4 斜俯视 */
-            '<div class="coffee-field">' +
-              '<span class="coffee-field-label">视角</span>' +
-              '<button type="button" class="coffee-btn ghost coffee-reset-view">复位视角</button>' +
-            '</div>' +
+            /* 复位视角：沿用面板原生 link 语言（与「我的咖啡柜」同款整行链接），
+               而非借用柜内弹窗的 *-btn ghost。位置仍在动效区、自转下方。 */
+            '<button type="button" class="coffee-link coffee-reset-view">' +
+              '<span>复位视角</span><span class="coffee-link-arrow">↺</span>' +
+            '</button>' +
           '</section>' +
           '<button type="button" class="coffee-link" data-act="open-cab">' +
             '<span class="coffee-link-text">我的咖啡柜</span><span class="coffee-link-arrow">›</span>' +

@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.12.0","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
+/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.12.1","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
 /**
  * 不如吃茶去 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -17,7 +17,7 @@
 
   var ID = 'tea';
   var TITLE = '不如吃茶去';
-  var VERSION = '0.12.0';
+  var VERSION = '0.12.1';
 
   /* ══════════════════════ 渲染器（原稿数值 · 手写 WebGL） ══════════════════════ */
 
@@ -1937,10 +1937,11 @@
               '</div>' +
             '</div>' +
             /* 复位视角：拖拽或环绕关档后取景会偏，这里一键回到初始 3/4 斜俯视 */
-            '<div class="tea-field">' +
-              '<span class="tea-field-label">视角</span>' +
-              '<button type="button" class="tea-btn ghost tea-reset-view">复位视角</button>' +
-            '</div>' +
+            /* 复位视角：沿用面板原生 link 语言（与「我的茶柜」同款整行链接），
+               而非借用柜内弹窗的 *-btn ghost。位置仍在动效区、自转下方。 */
+            '<button type="button" class="tea-link tea-reset-view">' +
+              '<span>复位视角</span><span class="tea-link-arrow">↺</span>' +
+            '</button>' +
             '<label class="tea-field tea-switch"><span class="tea-field-label">瓷器音效</span>' +
               '<input type="checkbox" class="tea-sound-input" /><span class="track" aria-hidden="true"></span></label>' +
           '</section>' +

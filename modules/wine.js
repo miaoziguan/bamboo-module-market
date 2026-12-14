@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"wine","name":"将进酒杯莫停","version":"0.4.0","fab":{"icon":"gourd","label":"饮酒"},"location":"left"} */
+/* __bamboo_module_ {"id":"wine","name":"将进酒杯莫停","version":"0.4.1","fab":{"icon":"gourd","label":"饮酒"},"location":"left"} */
 /**
  * 将进酒 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -18,7 +18,7 @@
 
   var ID = 'wine';
   var TITLE = '将进酒杯莫停';
-  var VERSION = '0.4.0';
+  var VERSION = '0.4.1';
 
   /* ══════════════════════ 渲染器（原稿数值 · 手写 WebGL） ══════════════════════ */
 
@@ -2041,10 +2041,11 @@
               '</div>' +
             '</div>' +
             /* 复位视角：拖拽或环绕关档后取景会偏，这里一键回到初始 3/4 斜俯视 */
-            '<div class="wine-field">' +
-              '<span class="wine-field-label">视角</span>' +
-              '<button type="button" class="wine-btn ghost wine-reset-view">复位视角</button>' +
-            '</div>' +
+            /* 复位视角：沿用面板原生 link 语言（与「我的酒柜」同款整行链接），
+               而非借用柜内弹窗的 *-btn ghost。位置仍在动效区、自转下方。 */
+            '<button type="button" class="wine-link wine-reset-view">' +
+              '<span>复位视角</span><span class="wine-link-arrow">↺</span>' +
+            '</button>' +
             '<label class="wine-field wine-switch"><span class="wine-field-label">瓷器音效</span>' +
               '<input type="checkbox" class="wine-sound-input" /><span class="track" aria-hidden="true"></span></label>' +
           '</section>' +
