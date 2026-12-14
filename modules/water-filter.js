@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.0","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
+/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.1","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
 /**
  * 滤水法宝 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
  * 继承茶/酒/咖啡同族模板：背景令牌、竖排题字投影、器物白瓷/青玉光照、设置面板与交互口径。
@@ -9,7 +9,7 @@
 
   var ID = 'water-filter';
   var TITLE = '滤水法宝';
-  var VERSION = '0.2.0';
+  var VERSION = '0.2.1';
   var SCHEMA_VERSION = 1;
   var GLOBAL_NAME = '__bamboo_module_' + ID.replace(/[^A-Za-z0-9_$]/g, '_');
 
@@ -2790,16 +2790,18 @@
       '.wf-chips{display:inline-flex;gap:0;justify-self:end;' +
         'border:1px solid var(--bamboo-border,rgba(0,0,0,.16));border-radius:999px;overflow:hidden;vertical-align:middle;}' +
       '.wf-chip{padding:3px 13px;min-height:0;border:0;border-right:1px solid var(--bamboo-border,rgba(0,0,0,.16));' +
-    /* 面板里的独立动作按钮（复位视角等）：与 tea/wine/coffee 的 *-btn 同款 */
-    '.wf-btn{flex:1;padding:6px 10px;border-radius:8px;font-size:11px;cursor:pointer;' +
-      'transition:background-color var(--duration-fast) var(--ease-cn),opacity var(--duration-fast) var(--ease-cn);}' +
-    '.wf-btn.ghost{background:transparent;border:1px solid var(--bamboo-border,rgba(0,0,0,.14));' +
-      'color:var(--text-secondary,inherit);}' +
-    '.wf-btn.ghost:hover{opacity:.8;}' +
         'background:none;border-radius:0;text-align:center;color:var(--text-tertiary,currentColor);' +
         'font-size:11px;line-height:1.4;cursor:pointer;white-space:nowrap;opacity:.85;' +
         'transition:color var(--duration-fast) var(--ease-cn),opacity var(--duration-fast) var(--ease-cn);}' +
       '.wf-chip:last-child{border-right:0;}' +
+      /* 面板里的独立动作按钮（复位视角等）：与 tea/wine/coffee 的 *-btn 同款。
+         必须放在 .wf-chip 规则【完整结束】之后 —— 它是多行拼接的，
+         插在中间会让 .wf-chip{ 吞掉后续所有声明。 */
+      '.wf-btn{width:100%;padding:6px 10px;min-height:30px;border-radius:8px;font-size:11px;cursor:pointer;' +
+        'transition:background-color var(--duration-fast) var(--ease-cn),opacity var(--duration-fast) var(--ease-cn);}' +
+      '.wf-btn.ghost{background:transparent;border:1px solid var(--bamboo-border,rgba(0,0,0,.14));' +
+        'color:var(--text-secondary,inherit);}' +
+      '.wf-btn.ghost:hover{opacity:.8;}' +
       '.wf-chip.on{background:var(--bm-primary,#3a7a3a);color:#fff;opacity:1;font-weight:600;}' +
       '.wf-chip:hover{opacity:1;}' +
       '.wf-chip:focus-visible{outline:2px solid var(--bm-primary,#3a7a3a);outline-offset:2px;}' +
