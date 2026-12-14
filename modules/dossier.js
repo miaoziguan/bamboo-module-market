@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"dossier","name":"竹林人皇幡","version":"0.12.4","fab":{"icon":"archive","label":"资料"},"location":"left"} */
+/* __bamboo_module_ {"id":"dossier","name":"竹林人皇幡","version":"0.12.5","fab":{"icon":"archive","label":"资料"},"location":"left"} */
 /**
  * 竹林人皇幡 · 竹林模块（单文件自包含 · 零依赖）
  *
@@ -1742,7 +1742,15 @@ var __bamboo_module_dossier = (function () {
           return;
         }
         if (act === 'settings') { state.editingPath = null; openSettings(); return; }
-        if (act === 'mask-close') { if (el.classList.contains('bm-mask')) closeSettings(); return; }
+        if (act === 'mask-close') {
+          /* 只有直接点在遮罩上才关闭。设置卡片是 .bm-mask 的子元素、本身没有 data-act，
+             所以在卡片内任何「无 data-act」的位置点击（字段标签、区块空白、滑块轨道）
+             向上 closest 找到的都是 .bm-mask，会被误判成「点了遮罩」→ 调参数时面板莫名收起。
+             因此必须再看原始 target 是否落在 .bm-dialog 内。 */
+          var inDialog = !!(e && e.target && e.target.closest && e.target.closest('.bm-dialog'));
+          if (el.classList.contains('bm-mask') && !inDialog) closeSettings();
+          return;
+        }
         if (act === 'process') { state.editing = false; state.editingPath = path; state.draftStatus = ''; render(); return; }
         if (act === 'draft-status') {
           state.draftStatus = el.getAttribute('data-status');
