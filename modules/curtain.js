@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"curtain","name":"竹林卷帘窗","version":"0.3.23","fab":{"icon":"blinds","label":"窗台"},"location":"left"} */
+/* __bamboo_module_ {"id":"curtain","name":"竹林卷帘窗","version":"0.3.24","fab":{"icon":"blinds","label":"窗台"},"location":"left"} */
 /**
  * 竹林模块 · 竹林卷帘窗 v0.2
  *
@@ -59,6 +59,18 @@ var __bamboo_module_curtain = (function () {
   // 主题：hue 是宿主从 --interactive-accent 提的色相；152 = 竹青，作为拿不到主题时的兜底
   // bg / textMuted 曾在此声明，但从未被赋值或使用 —— 主题同步只用 hue 与 isDark，已删。
   var THEME = { hue: 152, isDark: false };
+
+  // 与 tea 一致：从宿主写进 iframe 的 --accent-hue 读当前色相作首帧兜底。
+  // 只靠 theme:changed 推 hue 会在「调色后才打开模块 / 首帧只带 isDark」时卡在 152 竹青绿，
+  // 不跟随已拨好的主题色（喝水模块同类问题）。 --accent-hue 由 bridge 收到主题时写入根。
+  function readVar(name) {
+    try { return (getComputedStyle(document.documentElement).getPropertyValue(name) || '').trim(); }
+    catch (e) { return ''; }
+  }
+  function initTheme() {
+    var h = parseFloat(readVar('--accent-hue'));
+    if (isFinite(h)) THEME.hue = ((h % 360) + 360) % 360; // 取模归一，保留 hue=0（正红）
+  }
 
   var state = {
     pull: 0,
@@ -1172,6 +1184,7 @@ var __bamboo_module_curtain = (function () {
       if (root) teardown();
       api = a;
       root = container;
+      initTheme(); // 首帧先读当前 --accent-hue，避免停在兜底竹青绿（与 tea 一致）
       readDocClass();
       ensureStyle();
       render();

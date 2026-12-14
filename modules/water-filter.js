@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.4","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
+/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.5","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
 /**
  * 滤水法宝 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
  * 继承茶/酒/咖啡同族模板：背景令牌、竖排题字投影、器物白瓷/青玉光照、设置面板与交互口径。
@@ -9,7 +9,7 @@
 
   var ID = 'water-filter';
   var TITLE = '滤水法宝';
-  var VERSION = '0.2.4';
+  var VERSION = '0.2.5';
   var SCHEMA_VERSION = 1;
   var GLOBAL_NAME = '__bamboo_module_' + ID.replace(/[^A-Za-z0-9_$]/g, '_');
 
@@ -1011,7 +1011,9 @@
       var key = [theme.hue, theme.lo, !!theme.dark].join(':');
       if (key === themeKey) return;
       themeKey = key;
-      var h = theme.hue || 120, lo = clamp(theme.lo || 0, -20, 20), dark = !!theme.dark;
+      // hue=0（正红）是合法值，不能用 `|| 120` 回退（falsy 陷阱会把红色变成竹青绿）；
+      // 与 tea/wine/coffee 一致用取模归一，保留 0。
+      var h = ((Number(theme.hue) % 360) + 360) % 360, lo = clamp(theme.lo || 0, -20, 20), dark = !!theme.dark;
       st.dark = dark ? 1 : 0;
       /* 上下两器共用同一套釉色派生（与饮酒/咖啡只有一个 uGlassJade 同口径）：
          白瓷档用 porcelainHex，青玉档用 jadeHex，切换釉色整器一起变。 */
