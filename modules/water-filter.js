@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.2","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
+/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.3","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
 /**
  * 滤水法宝 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
  * 继承茶/酒/咖啡同族模板：背景令牌、竖排题字投影、器物白瓷/青玉光照、设置面板与交互口径。
@@ -9,7 +9,7 @@
 
   var ID = 'water-filter';
   var TITLE = '滤水法宝';
-  var VERSION = '0.2.2';
+  var VERSION = '0.2.3';
   var SCHEMA_VERSION = 1;
   var GLOBAL_NAME = '__bamboo_module_' + ID.replace(/[^A-Za-z0-9_$]/g, '_');
 
@@ -2489,7 +2489,12 @@
         verseRedraw = renderer ? (renderer.render(view, theme, state) === true) : false;
       }
       if (panel) return;   // 面板期间不续帧：一次 dirty 画一帧，静止时 0 帧
-      if (dirty || camMoved || animating || particles || verseRedraw) requestLoop();
+      /* 自转档开启时必须续帧，哪怕本帧 nothing moved。
+         复位按钮会把 elapsed/yaw/phase 全部清零，关面板后的第一帧 dt>0 之前
+         camMoved/spun 都可能是 false；若仅靠『有变化才续帧』，循环会就此断掉，
+         表现就是「复位后不再自转」。自转档本身即是需要持续运行的条件。 */
+      var spinning = state.prefs.spinMode !== 'off';
+      if (dirty || camMoved || animating || particles || verseRedraw || spinning) requestLoop();
     }
     function inCup(ev) {
       if (!renderer) return false;
