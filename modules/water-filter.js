@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.1.3","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
+/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.0","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
 /**
  * 滤水法宝 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
  * 继承茶/酒/咖啡同族模板：背景令牌、竖排题字投影、器物白瓷/青玉光照、设置面板与交互口径。
@@ -9,7 +9,7 @@
 
   var ID = 'water-filter';
   var TITLE = '滤水法宝';
-  var VERSION = '0.1.3';
+  var VERSION = '0.2.0';
   var SCHEMA_VERSION = 1;
   var GLOBAL_NAME = '__bamboo_module_' + ID.replace(/[^A-Za-z0-9_$]/g, '_');
 
@@ -955,10 +955,12 @@
        原先 26°~77° 只有 51°，从默认 51° 往上拖 26° 就到顶、之后完全拖不动，
        手感上就是「上下拖拽有延迟」。范围放宽后全程都能响应。 */
     var POLAR_MIN = 30 * Math.PI / 180, POLAR_MAX = 84 * Math.PI / 180;
+    /* 初始取景：方位沿用三模块的 3/4，俯角抬到 acos(7.2/8.35) 让低位水面可见。
+       resetView 必须回到这两个值（不是 azim=0），故提成常量共用一处来源。 */
+    var CAM_AZIM0 = Math.atan2(4, 7), CAM_POLAR0 = Math.acos(7.2 / 8.35);
     var cam = {
-      /* 仍保持三模块的 3/4 方位；俯角抬到 acos(7.2/8.35)，让低位水面也能看见。 */
-      azim: Math.atan2(4, 7), polar: Math.acos(7.2 / 8.35), zoom: 1,
-      tAzim: Math.atan2(4, 7), tPolar: Math.acos(7.2 / 8.35), tZoom: 1,
+      azim: CAM_AZIM0, polar: CAM_POLAR0, zoom: 1,
+      tAzim: CAM_AZIM0, tPolar: CAM_POLAR0, tZoom: 1,
       /* 档位制：交互手感与三模块一致（每格 1.08），但用整数档位保证往返对称——
          乘法 clamp 在放大撞上限后缩小相同圈数回不到原值（三模块也有此数学问题）。 */
       zoomStep: 0, zoomOverflow: 0
@@ -1541,6 +1543,31 @@
            手感上就是「上下拖拽有延迟」。水平方位角是 360° 循环，无此约束，仍用 0.006。 */
         pendPolar += -dy * 0.0019;
       },
+      /* 复位视角：回到初始 3/4 取景。
+         拖拽与环绕都会把相机带离设计取景；本模块还多两层偏移需要清：
+         ① spin.polarOffset —— 用户在环绕中拖出来的俯仰偏移，松手后会一直留着；
+         ② zoom 是整数档位制（zoomStep*1.08^n），复位要回档位 0 而不是直接置 1，
+            否则 zoomOverflow 残留会让下一次滚轮跳档。
+         当前值与目标值、累积位移一起清：只清目标值会被 pending 的输入冲回去。
+         这里只改状态、不直接画：本模块的 render(view, theme, state) 需要外部三个入参，
+         与 setSpinMode 同口径，重绘交给调用方（模块层的 draw()）。 */
+      resetView: function () {
+        cam.azim = cam.tAzim = CAM_AZIM0;
+        cam.polar = cam.tPolar = CAM_POLAR0;
+        cam.zoomStep = 0;
+        cam.zoomOverflow = 0;
+        applyZoomStep();
+        cam.zoom = cam.tZoom;
+        spin.elapsed = 0;
+        spin.yaw = 0;
+        spin.polarPhase = 0;
+        spin.bob = 0;
+        spin.polarOffset = 0;
+        pendAzim = 0;
+        pendPolar = 0;
+        st.centerTicks = 8;
+        vKey = '';
+      },
       /* 供宿主在「没有 rAF 循环」（静止按需渲染）时手动冲刷一次累积位移。 */
       flushInput: applyPending,
       zoomBy: function (f) {
@@ -1740,6 +1767,11 @@
                 '<button type="button" class="wf-chip spin" data-s="orbit">环绕</button>' +
               '</div>' +
             '</div>' +
+            /* 复位视角：拖拽或环绕关档后取景会偏，一键回到初始 3/4 取景 */
+            '<div class="wf-field">' +
+              '<span class="wf-field-label">视角</span>' +
+              '<button type="button" class="wf-btn ghost wf-reset-view">复位视角</button>' +
+            '</div>' +
             '<label class="wf-field wf-switch"><span class="wf-field-label">水滴音效</span>' +
               '<input type="checkbox" class="wf-sound" /><span class="track" aria-hidden="true"></span></label>' +
             '<div class="wf-nofx-note">系统已减少动态效果，水流高光会收敛。</div>' +
@@ -1774,6 +1806,7 @@
     el.sound = wrap.querySelector('.wf-sound');
     el.enhance = wrap.querySelector('.wf-enhance');
     el.spinChips = wrap.querySelectorAll('.wf-chips[data-row="spin"] .wf-chip');
+    el.resetView = wrap.querySelector('.wf-reset-view');
     el.patChips = wrap.querySelectorAll('.wf-chips[data-row="pattern"] .wf-chip');
     el.matChips = wrap.querySelectorAll('.wf-chips[data-row="mat"] .wf-chip');
     el.nightChips = wrap.querySelectorAll('.wf-chips[data-row="night"] .wf-chip');
@@ -2514,6 +2547,13 @@
     bindChips(el.matChips, 'data-m', 'material');
     bindChips(el.nightChips, 'data-n', 'night');
     bindChips(el.spinChips, 'data-s', 'spinMode');
+    on(el.resetView, 'click', function () {
+      /* 本模块的渲染器叫 renderer（不是 gl）：resetView 只改状态不画，
+         这里必须显式 draw() 一帧，否则面板打开时看不到复位效果。 */
+      if (renderer) renderer.resetView();
+      flashTip('视角已复位');
+      draw();
+    });
     on(el.nightFx, 'input', function () {
       state.prefs.nightFx[state.prefs.night] = clamp(Number(el.nightFx.value) / 100, 0, 1);
       el.nightFxV.textContent = Math.round(state.prefs.nightFx[state.prefs.night] * 100) + '%';
@@ -2750,6 +2790,12 @@
       '.wf-chips{display:inline-flex;gap:0;justify-self:end;' +
         'border:1px solid var(--bamboo-border,rgba(0,0,0,.16));border-radius:999px;overflow:hidden;vertical-align:middle;}' +
       '.wf-chip{padding:3px 13px;min-height:0;border:0;border-right:1px solid var(--bamboo-border,rgba(0,0,0,.16));' +
+    /* 面板里的独立动作按钮（复位视角等）：与 tea/wine/coffee 的 *-btn 同款 */
+    '.wf-btn{flex:1;padding:6px 10px;border-radius:8px;font-size:11px;cursor:pointer;' +
+      'transition:background-color var(--duration-fast) var(--ease-cn),opacity var(--duration-fast) var(--ease-cn);}' +
+    '.wf-btn.ghost{background:transparent;border:1px solid var(--bamboo-border,rgba(0,0,0,.14));' +
+      'color:var(--text-secondary,inherit);}' +
+    '.wf-btn.ghost:hover{opacity:.8;}' +
         'background:none;border-radius:0;text-align:center;color:var(--text-tertiary,currentColor);' +
         'font-size:11px;line-height:1.4;cursor:pointer;white-space:nowrap;opacity:.85;' +
         'transition:color var(--duration-fast) var(--ease-cn),opacity var(--duration-fast) var(--ease-cn);}' +

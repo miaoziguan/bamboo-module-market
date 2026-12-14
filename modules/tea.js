@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.11.9","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
+/* __bamboo_module_ {"id":"tea","name":"不如吃茶去","version":"0.12.0","fab":{"icon":"coffee","label":"吃茶"},"location":"left"} */
 /**
  * 不如吃茶去 · 竹林模块（单文件自包含 · 手写 WebGL · 零依赖）
  *
@@ -17,7 +17,7 @@
 
   var ID = 'tea';
   var TITLE = '不如吃茶去';
-  var VERSION = '0.11.9';
+  var VERSION = '0.12.0';
 
   /* ══════════════════════ 渲染器（原稿数值 · 手写 WebGL） ══════════════════════ */
 
@@ -771,9 +771,12 @@
 
     var POLAR_MIN = Math.PI / 6, POLAR_MAX = Math.PI / 2 - 0.1;
     var ZOOM_MIN = 0.5, ZOOM_MAX = 3;
+    /* 初始取景（右前 3/4 斜俯视）：resetView 必须回到这两个值，不是简单的 azim=0。
+       提成常量是为了让 cam 初始化与复位共用一个来源，避免两处字面量漂移。 */
+    var CAM_AZIM0 = Math.atan2(4, 7), CAM_POLAR0 = Math.acos(1.8 / 8.35);
     var cam = {
-      azim: Math.atan2(4, 7), polar: Math.acos(1.8 / 8.35),
-      zoom: 1, tAzim: Math.atan2(4, 7), tPolar: Math.acos(1.8 / 8.35), tZoom: 1
+      azim: CAM_AZIM0, polar: CAM_POLAR0,
+      zoom: 1, tAzim: CAM_AZIM0, tPolar: CAM_POLAR0, tZoom: 1
     };
     function eyeOf() {
       var sp = Math.sin(cam.polar), cp = Math.cos(cam.polar);
@@ -1248,6 +1251,22 @@
       },
       zoomBy: function (factor) {
         cam.tZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cam.tZoom * factor));
+      },
+      /* 复位视角：回到初始的 3/4 斜俯视。
+         拖拽会把 cam 拖离设计好的取景，环绕档关掉的瞬间更可能停在俯仰摆动的任意相位
+         （顶视/平视都看不清器形），因此需要一个显式的回正入口。
+         当前值与目标值都要写：只写 tAzim/tPolar 会从旧角度平滑飘回来，看着像没复位。
+         原地档的 yaw / 环绕档的 polarPhase 一并清零，让自转从初始姿态重新起转。 */
+      resetView: function () {
+        cam.azim = cam.tAzim = CAM_AZIM0;
+        cam.polar = cam.tPolar = CAM_POLAR0;
+        cam.zoom = cam.tZoom = 1;
+        state.yaw = 0;
+        state.elapsed = 0;
+        state.polarPhase = 0;
+        state.bob = 0;
+        /* 静止档没有 rAF 循环，必须显式渲染一帧；其余档由循环在下一帧画 */
+        render();
       },
       view: function () { return { azim: cam.azim, polar: cam.polar, zoom: cam.zoom }; },
       /* 深色茶汤不浮绿茶叶：叶底是固定的深绿，压在琥珀/黑褐的汤色上很假。
@@ -1917,6 +1936,11 @@
                 '<button type="button" class="tea-chip spin" data-s="orbit">环绕</button>' +
               '</div>' +
             '</div>' +
+            /* 复位视角：拖拽或环绕关档后取景会偏，这里一键回到初始 3/4 斜俯视 */
+            '<div class="tea-field">' +
+              '<span class="tea-field-label">视角</span>' +
+              '<button type="button" class="tea-btn ghost tea-reset-view">复位视角</button>' +
+            '</div>' +
             '<label class="tea-field tea-switch"><span class="tea-field-label">瓷器音效</span>' +
               '<input type="checkbox" class="tea-sound-input" /><span class="track" aria-hidden="true"></span></label>' +
           '</section>' +
@@ -1989,6 +2013,7 @@
     el.enhanceInput = wrap.querySelector('.tea-enhance-input');
     el.steamInput = wrap.querySelector('.tea-steam-input');
     el.spinChips = wrap.querySelector('.tea-chips[data-row="spin"]');
+    el.resetView = wrap.querySelector('.tea-reset-view');
     el.soundInput = wrap.querySelector('.tea-sound-input');
 
     loadConfig();
@@ -2913,6 +2938,12 @@
         if (!chip) return;
         setSpinMode(chip.getAttribute('data-s'), false);
         scheduleSave();
+      });
+    }
+    if (el.resetView) {
+      el.resetView.addEventListener('click', function () {
+        if (gl) gl.resetView();
+        flashTip('视角已复位');
       });
     }
     if (el.soundInput) {
