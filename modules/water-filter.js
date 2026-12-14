@@ -1,4 +1,4 @@
-/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.1","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
+/* __bamboo_module_ {"id":"water-filter","name":"滤水法宝","version":"0.2.2","fab":{"icon":"cloudRain","label":"喝水"},"location":"left"} */
 /**
  * 滤水法宝 · 每日喝水模块（单文件自包含 · 手写 WebGL · 零依赖）
  * 继承茶/酒/咖啡同族模板：背景令牌、竖排题字投影、器物白瓷/青玉光照、设置面板与交互口径。
@@ -9,7 +9,7 @@
 
   var ID = 'water-filter';
   var TITLE = '滤水法宝';
-  var VERSION = '0.2.1';
+  var VERSION = '0.2.2';
   var SCHEMA_VERSION = 1;
   var GLOBAL_NAME = '__bamboo_module_' + ID.replace(/[^A-Za-z0-9_$]/g, '_');
 
@@ -954,10 +954,15 @@
     /* 俯仰可用范围与 wine 对齐（30°~84°，wine 用 π/6 ~ π/2-0.1）：
        原先 26°~77° 只有 51°，从默认 51° 往上拖 26° 就到顶、之后完全拖不动，
        手感上就是「上下拖拽有延迟」。范围放宽后全程都能响应。 */
-    var POLAR_MIN = 30 * Math.PI / 180, POLAR_MAX = 84 * Math.PI / 180;
-    /* 初始取景：方位沿用三模块的 3/4，俯角抬到 acos(7.2/8.35) 让低位水面可见。
-       resetView 必须回到这两个值（不是 azim=0），故提成常量共用一处来源。 */
-    var CAM_AZIM0 = Math.atan2(4, 7), CAM_POLAR0 = Math.acos(7.2 / 8.35);
+    /* 俯仰范围：上限放宽到 90°（正视图水平视线），与 CAM_POLAR0 一致。
+       早先的 84° 会把复位后的正视图在首次拖拽时夹回俯视 6°，出现视角跳变。 */
+    var POLAR_MIN = 30 * Math.PI / 180, POLAR_MAX = Math.PI / 2;
+    /* 默认与复位视角 = 正视图：相机在器物正前方水平看向 AT（azim=0、polar=π/2）。
+       上器与下杯垂直对齐、正面朝向观众，看不到杯口内部与顶面。
+       早先沿用的是三模块的 3/4 斜俯视（azim=atan2(4,7)、polar=acos(7.2/8.35)），
+       但喝水模块的双体造型在正视图下才读得清，故单独改用正视。
+       提成常量让 cam 初始化与 resetView 共用同一来源，避免两处漂移。 */
+    var CAM_AZIM0 = 0, CAM_POLAR0 = Math.PI / 2;
     var cam = {
       azim: CAM_AZIM0, polar: CAM_POLAR0, zoom: 1,
       tAzim: CAM_AZIM0, tPolar: CAM_POLAR0, tZoom: 1,
